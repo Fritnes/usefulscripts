@@ -10,7 +10,7 @@ Small shell scripts for Linux server setup, monitoring, and Grafana administrati
 | --- | --- | --- |
 | [`add_user.sh`](add_user.sh) | Create a user and optionally configure a password, SSH key, or sudo access. | Linux, root access; `curl` when fetching keys from GitHub. |
 | [`first_install.sh`](first_install.sh) | Apply initial server settings, configure SSH and the `wheel` sudo group, and install `net-tools`. | Debian-like Linux, root access, `sudo`, `visudo`, and systemd. |
-| [`install_docker.sh`](install_docker.sh) | Install Docker Engine and the Compose plugin from Docker's apt repository. | Debian/Ubuntu-based system, `sudo`, `lsb_release`, and systemd. |
+| [`install_docker.sh`](install_docker.sh) | Install Docker Engine and the Compose plugin from Docker's apt repository. | Debian/Ubuntu-based system, `sudo`, `/etc/os-release`, and systemd. |
 | [`install_node_exporter.sh`](install_node_exporter.sh) | Install or update Prometheus Node Exporter and register a systemd service. | Linux (amd64, arm64, or armv7), root access, `curl`, `tar`, and systemd. |
 | [`migrate_grafana_dashboards.sh`](migrate_grafana_dashboards.sh) | Export dashboards from one Grafana instance and import them to another. | Bash, `curl`, and `jq`; API keys for both instances. |
 
