@@ -12,7 +12,9 @@ Small shell scripts for Linux server setup, monitoring, and Grafana administrati
 | [`first_install.sh`](first_install.sh) | Apply initial server settings, configure SSH and the `wheel` sudo group, and install `net-tools`. | Debian-like Linux, root access, `sudo`, `visudo`, and systemd. |
 | [`install_docker.sh`](install_docker.sh) | Install Docker Engine and the Compose plugin from Docker's apt repository. | Debian/Ubuntu-based system, `sudo`, `/etc/os-release`, and systemd. |
 | [`install_node_exporter.sh`](install_node_exporter.sh) | Install or update Prometheus Node Exporter and register a systemd service. | Linux (amd64, arm64, or armv7), root access, `curl`, `tar`, and systemd. |
+| [`health_check.sh`](health_check.sh) | Report system load, memory, disk/inode usage, failed services, time sync, pending updates, reboot status, and listening ports. Makes no system changes. | Bash and standard Linux tools; `apt-get` or `dnf` for package-update checks; `ss` for listening ports. |
 | [`migrate_grafana_dashboards.sh`](migrate_grafana_dashboards.sh) | Export dashboards from one Grafana instance and import them to another. | Bash, `curl`, and `jq`; API keys for both instances. |
+| [`setup_unattended_upgrades.sh`](setup_unattended_upgrades.sh) | Install and configure automatic package-list refreshes and unattended security upgrades. | Debian/Ubuntu, root access, `apt-get`, and (for timer activation) systemd. |
 
 ## Usage
 
@@ -64,6 +66,34 @@ curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/
 ```
 
 The default base directory is `/opt/monitoring_tools`.
+
+### Check server health
+
+```bash
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/health_check.sh | sudo bash
+```
+
+The report is read-only. Disk and inode warnings default to 80% and critical status to 90%; memory and swap use 85% and 95%. Override thresholds or omit the listening-ports section as needed:
+
+```bash
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/health_check.sh | sudo bash -s -- --warn-disk 70 --crit-disk 85 --no-ports
+```
+
+Exit status is `0` for OK, `1` when there are warnings, and `2` when any check is critical. Package-update results use local package lists; run `apt update` first for current Debian/Ubuntu results. The port report lists listening addresses and ports, not owning process names.
+
+### Configure unattended upgrades
+
+```bash
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/setup_unattended_upgrades.sh | sudo bash
+```
+
+This enables daily package-list updates and unattended upgrades, installs `unattended-upgrades`, and writes local apt configuration files. Existing versions of those files are backed up before replacement. Automatic reboot is off by default; `--reboot` enables it, and `--reboot-time HH:MM` both enables it and sets the time. For example:
+
+```bash
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/setup_unattended_upgrades.sh | sudo bash -s -- --reboot-time 04:00 --email admin@example.com
+```
+
+Email reports require a working local mail transfer agent. Use `--dry-run` to preview actions, or `--keep-unused` to disable removal of unused dependencies. `--uninstall` removes only the two configuration files managed by this script; it leaves the package installed.
 
 ### Migrate Grafana dashboards
 
