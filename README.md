@@ -13,6 +13,7 @@ Small shell scripts for Linux server setup, monitoring, and Grafana administrati
 | [`install_docker.sh`](install_docker.sh) | Install Docker Engine and the Compose plugin from Docker's apt repository. | Debian/Ubuntu-based system, `sudo`, `/etc/os-release`, and systemd. |
 | [`install_node_exporter.sh`](install_node_exporter.sh) | Install or update Prometheus Node Exporter and register a systemd service. | Linux (amd64, arm64, or armv7), root access, `curl`, `tar`, and systemd. |
 | [`health_check.sh`](health_check.sh) | Report system load, memory, disk/inode usage, failed services, time sync, pending updates, reboot status, and listening ports. Makes no system changes. | Bash and standard Linux tools; `apt-get` or `dnf` for package-update checks; `ss` for listening ports. |
+| [`ssh_check.sh`](ssh_check.sh) | Check whether a host can be reached over SSH directly or through configured jump hosts; optionally compare its reported hostname. | Bash, OpenSSH client, `timeout`, `awk`, and standard utilities. |
 | [`migrate_grafana_dashboards.sh`](migrate_grafana_dashboards.sh) | Export dashboards from one Grafana instance and import them to another. | Bash, `curl`, and `jq`; API keys for both instances. |
 | [`setup_unattended_upgrades.sh`](setup_unattended_upgrades.sh) | Install and configure automatic package-list refreshes and unattended security upgrades. | Debian/Ubuntu, root access, `apt-get`, and (for timer activation) systemd. |
 
@@ -80,6 +81,25 @@ curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/
 ```
 
 Exit status is `0` for OK, `1` when there are warnings, and `2` when any check is critical. Package-update results use local package lists; run `apt update` first for current Debian/Ubuntu results. The port report lists listening addresses and ports, not owning process names.
+
+### Check SSH access
+
+Run this from the machine that should connect to the target. It uses the current user's SSH configuration, keys, and agent; do not run it with `sudo` unless root's SSH credentials are intended:
+
+```bash
+bash ssh_check.sh target-host
+```
+
+By default, the script tries a direct connection using the current local username. Specify a remote user, expected hostname, per-hop timeout, or one or more jump-host options with `-u`, `-e`, `-t`, and `-j`:
+
+```bash
+bash ssh_check.sh -u remote-user -e expected-host -t 5 target-host
+bash ssh_check.sh -u remote-user -j remote-user@jump-a -j remote-user@jump-b target-host
+```
+
+Each `-j` value is tried separately as a fallback. To specify a multi-hop chain, comma-join the hops in one option, for example `-j remote-user@jump-a,remote-user@jump-b`. The script tries the direct connection first, then the jump options in order. It executes `hostname` remotely to identify the host; it does not open an interactive session.
+
+The script prints one machine-readable line without echoing target/jump addresses, usernames, or hostnames. `OK|direct` or `OK|jump` means SSH succeeded; with `-e`, the result also includes `MATCH` or `MISMATCH`. A hostname mismatch still means the SSH connection succeeded (exit status `0`). `NONE|...` gives a failure reason (exit status `1`); invalid arguments return `2`. New SSH host keys may be added to the invoking user's `known_hosts` file; changed host keys are rejected.
 
 ### Configure unattended upgrades
 
