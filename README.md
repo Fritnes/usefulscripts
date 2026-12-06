@@ -87,14 +87,14 @@ Exit status is `0` for OK, `1` when there are warnings, and `2` when any check i
 Run this from the machine that should connect to the target. It uses the current user's SSH configuration, keys, and agent; do not run it with `sudo` unless root's SSH credentials are intended:
 
 ```bash
-bash ssh_check.sh target-host
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/ssh_check.sh | bash -s -- target-host
 ```
 
 By default, the script tries a direct connection using the current local username. Specify a remote user, expected hostname, per-hop timeout, or one or more jump-host options with `-u`, `-e`, `-t`, and `-j`:
 
 ```bash
-bash ssh_check.sh -u remote-user -e expected-host -t 5 target-host
-bash ssh_check.sh -u remote-user -j remote-user@jump-a -j remote-user@jump-b target-host
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/ssh_check.sh | bash -s -- -u remote-user -e expected-host -t 5 target-host
+curl -s https://raw.githubusercontent.com/Fritnes/usefulscripts/refs/heads/main/ssh_check.sh | bash -s -- -u remote-user -j remote-user@jump-a -j remote-user@jump-b target-host
 ```
 
 Each `-j` value is tried separately as a fallback. To specify a multi-hop chain, comma-join the hops in one option, for example `-j remote-user@jump-a,remote-user@jump-b`. The script tries the direct connection first, then the jump options in order. It executes `hostname` remotely to identify the host; it does not open an interactive session.
