@@ -63,6 +63,7 @@ ip="${pos[0]:-}"
 [[ $CONNECT_TIMEOUT =~ ^[0-9]+$ ]] || bad "-t must be a number"
 [[ $ip   =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ ]]   || bad "invalid ip/host"
 [[ $user =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]  || bad "invalid user"
+[ -z "$expect" ] || [[ $expect =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || bad "invalid hostname"
 for j in ${jumps[@]+"${jumps[@]}"}; do
   [[ $j =~ ^[A-Za-z0-9][A-Za-z0-9._@:,-]*$ ]] || bad "invalid jump host"
 done
@@ -92,7 +93,8 @@ OUT=$(mktemp) && ERR=$(mktemp) || { echo "NONE|mktemp-failed"; exit 1; }
 trap 'rm -f "$OUT" "$ERR"' EXIT
 
 # try <mode-label> [extra ssh options...]
-# returns 0 = success, 1 = failed (try next), 9 = host dead (stop)
+# returns 0 = success, 1 = failed (try next), 9 = refused/no-route from here
+# (caller stops only if no -j fallback was given; otherwise it tries the jumps)
 try() {
   local label="$1"; shift
   local rc host verdict
@@ -115,10 +117,6 @@ try() {
   fi
 
   case "$LAST" in
-    *"Permission denied"*|*"Host key verification failed"*|*"IDENTIFICATION HAS CHANGED"*)
-      echo "NONE|$(classify "$LAST")"; exit 1 ;;
-  esac
-  case "$LAST" in
     *"Connection refused"*|*"No route to host"*) return 9 ;;
   esac
   return 1
@@ -127,7 +125,12 @@ try() {
 rc=0
 try direct || rc=$?
 [ $rc -eq 0 ] && exit 0
-if [ $rc -eq 9 ]; then echo "NONE|$(classify "$LAST")"; exit 1; fi
+DIRECT_LAST="$LAST"
+# Refused / no-route from here only proves THIS machine can't reach the target;
+# a jump host may still. Stop early only when no -j fallback was given.
+if [ $rc -eq 9 ] && [ ${#jumps[@]} -eq 0 ]; then
+  echo "NONE|$(classify "$LAST")"; exit 1
+fi
 
 # ProxyJump as an -o option (not bare -J) so ConnectTimeout applies to EACH hop.
 for j in ${jumps[@]+"${jumps[@]}"}; do
@@ -136,5 +139,15 @@ for j in ${jumps[@]+"${jumps[@]}"}; do
   [ $rc -eq 0 ] && exit 0
 done
 
-echo "NONE|$(classify "$LAST")"
+# All attempts failed. Pick the most informative reason: an auth / host-key
+# rejection on the direct try wins (target reachable, key problem); otherwise
+# the last attempt's reason, unless that is only a generic timeout, in which
+# case the direct try's more specific reason (refused / unreachable) is kept.
+dreason=$(classify "$DIRECT_LAST")
+lreason=$(classify "$LAST")
+case "$dreason" in
+  NO-KEY-AUTH|HOSTKEY-CHANGED) reason="$dreason" ;;
+  *) if [ "$lreason" = "TIMEOUT/filtered" ]; then reason="$dreason"; else reason="$lreason"; fi ;;
+esac
+echo "NONE|$reason"
 exit 1
